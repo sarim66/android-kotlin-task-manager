@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Android Kotlin Task Manager</string>
+    <string name="my_tasks">My Tasks</string>
+    <string name="stay_organized_and_get_things_done">Stay organized and get things done.</string>
+    <string name="add_task">Add task</string>
+    <string name="complete_project_documentation">Complete project documentation</string>
+    <string name="write_project_setup_and_usage_instructions">Write project setup and usage instructions</string>
+    <!-- TODO: Remove or change this placeholder text -->
+    <string name="hello_blank_fragment">Hello blank fragment</string>
+    <string name="select_due_date">Select due date</string>
+    <string name="remove_due_date">Remove due date</string>
+    <string name="sort">Sort</string>
+    <string name="search_tasks">Search tasks</string>
+    <string name="no_tasks_found">No tasks found</string>
+    <string name="priority">Priority</string>
+    <string name="medium">Medium</string>
+    <string name="total">Total</string>
+    <string name="organize_your_day_one_task_at_a_time">Organize your day, one task at a time.</string>
+    <string name="more_options">More options</string>
+    <string name="no_tasks_yet">No tasks yet</string>
+    <string name="add_your_first_task_and_start_organizing_your_day">Add your first task and start organizing your day.</string>
+</resources>
