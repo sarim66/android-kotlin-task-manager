@@ -26,9 +26,7 @@ object DatabaseModule {
             context,
             TaskDatabase::class.java,
             "task_manager_database"
-        )
-            .fallbackToDestructiveMigration(dropAllTables = true)
-            .build()
+        ).build()
     }
 
     @Provides

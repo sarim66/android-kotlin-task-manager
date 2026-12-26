@@ -33,6 +33,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class TasksFragment : Fragment() {
@@ -44,8 +45,10 @@ class TasksFragment : Fragment() {
 
     private lateinit var taskAdapter: TaskAdapter
 
-    private val sortTasksUseCase = SortTasksUseCase()
-    private val filterTasksUseCase = FilterTasksUseCase()
+    @Inject
+    lateinit var filterTasksUseCase: FilterTasksUseCase
+    @Inject
+    lateinit var sortTasksUseCase: SortTasksUseCase
 
     private var selectedDueDate: Long? = null
     private var selectedFilter = TaskFilter.ALL

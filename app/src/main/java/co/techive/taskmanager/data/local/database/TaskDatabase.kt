@@ -8,7 +8,7 @@ import co.techive.taskmanager.data.local.entity.TaskEntity
 @Database(
     entities = [TaskEntity::class],
     version = 2,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class TaskDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
