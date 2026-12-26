@@ -1,13 +1,11 @@
 package co.techive.taskmanager.ui.tasks
 
+import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -16,11 +14,17 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import co.techive.taskmanager.R
+import co.techive.taskmanager.databinding.DialogAddTaskBinding
 import co.techive.taskmanager.databinding.FragmentTasksBinding
 import co.techive.taskmanager.domain.model.Task
 import co.techive.taskmanager.domain.model.TaskPriority
+import co.techive.taskmanager.domain.usecase.FilterTasksUseCase
+import co.techive.taskmanager.domain.usecase.SortTasksUseCase
+import co.techive.taskmanager.domain.usecase.TaskFilter
+import co.techive.taskmanager.domain.usecase.TaskSort
 import co.techive.taskmanager.ui.tasks.adapter.TaskAdapter
 import co.techive.taskmanager.ui.tasks.viewmodel.TasksViewModel
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import dagger.hilt.android.AndroidEntryPoint
@@ -40,17 +44,13 @@ class TasksFragment : Fragment() {
 
     private lateinit var taskAdapter: TaskAdapter
 
+    private val sortTasksUseCase = SortTasksUseCase()
+    private val filterTasksUseCase = FilterTasksUseCase()
+
     private var selectedDueDate: Long? = null
     private var selectedFilter = TaskFilter.ALL
     private var selectedSort = TaskSort.NEWEST
     private var searchQuery: String = ""
-
-    private enum class TaskSort {
-        NEWEST, OLDEST, DUE_DATE, PRIORITY
-    }
-    private enum class TaskFilter {
-        ALL, PENDING, COMPLETED
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -129,96 +129,70 @@ class TasksFragment : Fragment() {
         }
     }
 
+
+    @SuppressLint("SetTextI18n")
     private fun showAddTaskDialog() {
         selectedDueDate = null
-        var selectedPriority = TaskPriority.MEDIUM
 
-        val titleInput = android.widget.EditText(requireContext()).apply {
-            hint = "Task title"
-        }
+        val dialogBinding = DialogAddTaskBinding.inflate(layoutInflater)
 
-        val descriptionInput = android.widget.EditText(requireContext()).apply {
-            hint = "Description (optional)"
-        }
+        dialogBinding.rbMedium.isChecked = true
 
-        val dateButton = android.widget.Button(requireContext()).apply {
-            text = context.getString(R.string.select_due_date)
-            setOnClickListener {
-                showDatePicker { date ->
-                    selectedDueDate = date
-                    text = buildString {
-                        append("Due: ")
-                        append(
-                            SimpleDateFormat(
-                                "MMM dd, yyyy",
-                                Locale.getDefault()
-                            ).format(Date(date))
-                        )
-                    }
-                }
+        dialogBinding.btnSelectDate.setOnClickListener {
+            showDatePicker { date ->
+                selectedDueDate = date
+
+                dialogBinding.btnSelectDate.text =
+                    "Due: " + SimpleDateFormat(
+                        "MMM dd, yyyy",
+                        Locale.getDefault()
+                    ).format(Date(date))
             }
         }
 
-        val priorityLabel = TextView(requireContext()).apply {
-            text = context.getString(R.string.priority)
-            textSize = 16f
-            setPadding(0, 24, 0, 8)
-        }
-
-        val priorityGroup = RadioGroup(requireContext()).apply {
-            orientation = RadioGroup.HORIZONTAL
-        }
-
-        val priorities = listOf(
-            "Low" to TaskPriority.LOW,
-            "Medium" to TaskPriority.MEDIUM,
-            "High" to TaskPriority.HIGH
-        )
-
-        priorities.forEach { (label, priority) ->
-            val radioButton = RadioButton(requireContext()).apply {
-                text = label
-                id = View.generateViewId()
-                isChecked = priority == selectedPriority
-                tag = priority
-            }
-
-            priorityGroup.addView(radioButton)
-        }
-
-        priorityGroup.setOnCheckedChangeListener { group, checkedId ->
-            val selectedButton = group.findViewById<RadioButton>(checkedId)
-            selectedPriority = selectedButton.tag as TaskPriority
-        }
-
-        val container = android.widget.LinearLayout(requireContext()).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(48, 16, 48, 0)
-
-            addView(titleInput)
-            addView(descriptionInput)
-            addView(dateButton)
-            addView(priorityLabel)
-            addView(priorityGroup)
-        }
-
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Add new task")
-            .setView(container)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Add New Task")
+            .setView(dialogBinding.root)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
-                val title = titleInput.text.toString().trim()
+            .setPositiveButton("Save", null)
+            .create()
 
-                if (title.isNotBlank()) {
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    val title = dialogBinding.etTitle.text
+                        .toString()
+                        .trim()
+
+                    if (title.isBlank()) {
+                        dialogBinding.tilTitle.error = "Please enter a task title"
+                        return@setOnClickListener
+                    }
+
+                    dialogBinding.tilTitle.error = null
+
+                    val priority = when (
+                        dialogBinding.rgPriority.checkedRadioButtonId
+                    ) {
+                        R.id.rbLow -> TaskPriority.LOW
+                        R.id.rbHigh -> TaskPriority.HIGH
+                        else -> TaskPriority.MEDIUM
+                    }
+
                     viewModel.addTask(
                         title = title,
-                        description = descriptionInput.text.toString(),
+                        description = dialogBinding.etDescription.text
+                            .toString()
+                            .trim(),
                         dueDate = selectedDueDate,
-                        priority = selectedPriority
+                        priority = priority
                     )
+
+                    dialog.dismiss()
                 }
-            }
-            .show()
+        }
+
+        dialog.show()
     }
 
     private fun showTaskOptions(task: Task) {
@@ -233,122 +207,107 @@ class TasksFragment : Fragment() {
             .show()
     }
 
+
     private fun showEditTaskDialog(task: Task) {
-
         selectedDueDate = task.dueDate
-        var selectedPriority = task.priority
 
-        val titleInput = android.widget.EditText(requireContext()).apply {
-            setText(task.title)
-            hint = "Task title"
-            setSingleLine(true)
+        val dialogBinding = DialogAddTaskBinding.inflate(layoutInflater)
+
+        // Set existing task data
+        dialogBinding.etTitle.setText(task.title)
+        dialogBinding.etDescription.setText(task.description)
+
+        // Set existing priority
+        when (task.priority) {
+            TaskPriority.LOW -> dialogBinding.rbLow.isChecked = true
+            TaskPriority.MEDIUM -> dialogBinding.rbMedium.isChecked = true
+            TaskPriority.HIGH -> dialogBinding.rbHigh.isChecked = true
         }
 
-        val descriptionInput = android.widget.EditText(requireContext()).apply {
-            setText(task.description)
-            hint = "Description (optional)"
+        // Display existing due date
+        fun updateDateButton() {
+            dialogBinding.btnSelectDate.text = selectedDueDate?.let { date ->
+                "Due: " + SimpleDateFormat(
+                    "MMM dd, yyyy",
+                    Locale.getDefault()
+                ).format(Date(date))
+            } ?: getString(R.string.select_due_date)
         }
 
-        val dateButton = android.widget.Button(requireContext()).apply {
-            text = selectedDueDate?.let {
-                "Due: ${
-                    SimpleDateFormat(
-                        "MMM dd, yyyy",
-                        Locale.getDefault()
-                    ).format(Date(it))
-                }"
-            } ?: "Select due date"
+        updateDateButton()
 
-            setOnClickListener {
-                showDatePicker { date ->
-                    selectedDueDate = date
-                    text = buildString {
-                        append("Due: ")
-                        append(
-                            SimpleDateFormat(
-                                "MMM dd, yyyy",
-                                Locale.getDefault()
-                            ).format(Date(date))
-                        )
-                    }
-                }
+        dialogBinding.btnSelectDate.setOnClickListener {
+            showDatePicker { date ->
+                selectedDueDate = date
+                updateDateButton()
             }
         }
 
-        val clearDateButton = android.widget.Button(requireContext()).apply {
+        // Add a remove date option
+        val clearDateButton = MaterialButton(
+            requireContext(),
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
             text = getString(R.string.remove_due_date)
-
+            isAllCaps = false
             setOnClickListener {
                 selectedDueDate = null
-                dateButton.text = getString(R.string.select_due_date)
+                updateDateButton()
             }
         }
 
-        val priorityLabel = TextView(requireContext()).apply {
-            text = getString(R.string.priority)
-            textSize = 16f
-            setPadding(0, 24, 0, 8)
-        }
+        // Add remove date button below date selector
+        val content = dialogBinding.root as android.widget.ScrollView
+        val container = content.getChildAt(0) as android.widget.LinearLayout
+        container.addView(clearDateButton, 3)
 
-        val priorityGroup = RadioGroup(requireContext()).apply {
-            orientation = RadioGroup.HORIZONTAL
-        }
-
-        val priorities = listOf(
-            "Low" to TaskPriority.LOW,
-            "Medium" to TaskPriority.MEDIUM,
-            "High" to TaskPriority.HIGH
-        )
-
-        priorities.forEach { (label, priority) ->
-            val radioButton = RadioButton(requireContext()).apply {
-                text = label
-                id = View.generateViewId()
-                tag = priority
-                isChecked = priority == selectedPriority
-            }
-
-            priorityGroup.addView(radioButton)
-        }
-
-        priorityGroup.setOnCheckedChangeListener { group, checkedId ->
-            val selectedButton = group.findViewById<RadioButton>(checkedId)
-            selectedPriority = selectedButton.tag as TaskPriority
-        }
-
-        val container = android.widget.LinearLayout(requireContext()).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(48, 16, 48, 0)
-
-            addView(titleInput)
-            addView(descriptionInput)
-            addView(dateButton)
-            addView(clearDateButton)
-            addView(priorityLabel)
-            addView(priorityGroup)
-        }
-
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Edit task")
-            .setView(container)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Edit Task")
+            .setView(dialogBinding.root)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton("Save", null)
+            .create()
 
-                val title = titleInput.text.toString().trim()
-                val description = descriptionInput.text.toString().trim()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    val title = dialogBinding.etTitle.text
+                        .toString()
+                        .trim()
 
-                if (title.isNotBlank()) {
+                    if (title.isBlank()) {
+                        dialogBinding.tilTitle.error =
+                            "Please enter a task title"
+                        return@setOnClickListener
+                    }
+
+                    dialogBinding.tilTitle.error = null
+
+                    val priority = when (
+                        dialogBinding.rgPriority.checkedRadioButtonId
+                    ) {
+                        R.id.rbLow -> TaskPriority.LOW
+                        R.id.rbHigh -> TaskPriority.HIGH
+                        else -> TaskPriority.MEDIUM
+                    }
+
                     viewModel.updateTask(
                         task.copy(
                             title = title,
-                            description = description,
+                            description = dialogBinding.etDescription.text
+                                .toString()
+                                .trim(),
                             dueDate = selectedDueDate,
-                            priority = selectedPriority
+                            priority = priority
                         )
                     )
+
+                    dialog.dismiss()
                 }
-            }
-            .show()
+        }
+
+        dialog.show()
     }
 
     private fun confirmDeleteTask(task: Task) {
@@ -409,24 +368,7 @@ class TasksFragment : Fragment() {
     }
 
     private fun sortTasks(tasks: List<Task>): List<Task> {
-        return when (selectedSort) {
-            TaskSort.NEWEST -> tasks.sortedByDescending { it.createdAt }
-
-            TaskSort.OLDEST -> tasks.sortedBy { it.createdAt }
-
-            TaskSort.DUE_DATE -> tasks.sortedWith(
-                compareBy<Task> { it.dueDate == null }
-                    .thenBy { it.dueDate }
-            )
-
-            TaskSort.PRIORITY -> tasks.sortedBy {
-                when (it.priority) {
-                    TaskPriority.HIGH -> 0
-                    TaskPriority.MEDIUM -> 1
-                    TaskPriority.LOW -> 2
-                }
-            }
-        }
+        return sortTasksUseCase(tasks, selectedSort)
     }
 
     private fun setupSorting() {
@@ -463,22 +405,14 @@ class TasksFragment : Fragment() {
     }
 
     private fun renderTasks(tasks: List<Task>) {
-        val filteredTasks = when (selectedFilter) {
-            TaskFilter.ALL -> tasks
-            TaskFilter.PENDING -> tasks.filter { !it.isCompleted }
-            TaskFilter.COMPLETED -> tasks.filter { it.isCompleted }
-        }
 
-        val searchedTasks = if (searchQuery.isBlank()) {
-            filteredTasks
-        } else {
-            filteredTasks.filter { task ->
-                task.title.contains(searchQuery, ignoreCase = true) ||
-                        task.description.contains(searchQuery, ignoreCase = true)
-            }
-        }
+        val filteredTasks = filterTasksUseCase(
+            tasks = tasks,
+            filter = selectedFilter,
+            query = searchQuery
+        )
 
-        val sortedTasks = sortTasks(searchedTasks)
+        val sortedTasks = sortTasks(filteredTasks)
         taskAdapter.submitList(sortedTasks)
 
         if (sortedTasks.isEmpty()) {
